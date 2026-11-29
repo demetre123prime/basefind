@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("nova-linux/scripts/build-iso.sh")
           s = p.read_text()
           old = '''if ! grep -q 'VERSION_CODENAME=trixie' /etc/os-release; then
@@ -48,11 +49,13 @@ jobs:
           '''
           if old not in s:
               raise SystemExit("Expected Debian-host guard was not found; refusing an unreviewed patch.")
-          p.write_text(s.replace(old, ""))
-          p = Path("nova-linux/scripts/build-iso.sh")
-          s = p.read_text()
-          # Ubuntu's packaged live-build 3.0 does not recognize these newer flags.
-          s = s.replace("--bootloaders grub-efi syslinux --uefi-secure-boot auto", "")
+          s = s.replace(old, "")
+          # Ubuntu's live-build 3.0 package rejects these options. Remove them
+          # even when the shell script splits the command across multiple lines.
+          s = re.sub(r"\\s+--bootloaders\\s+grub-efi\\s+syslinux", "", s)
+          s = re.sub(r"\\s+--uefi-secure-boot\\s+auto", "", s)
+          if "--bootloaders" in s or "--uefi-secure-boot" in s:
+              raise SystemExit("Unsupported live-build flags remain after CI adaptation.")
           p.write_text(s)
           PY
 
