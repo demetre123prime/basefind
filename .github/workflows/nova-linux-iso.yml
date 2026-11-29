@@ -1,0 +1,54 @@
+name: Build NOVA Linux Lite ISO
+
+on:
+  push:
+    branches:
+      - nova-linux/iso-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Debian live-build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates cargo rustc git live-build debootstrap \
+            squashfs-tools xorriso
+
+      - name: Extract NOVA Linux source
+        run: |
+          base64 -d nova-linux-source.tar.gz.b64 > /tmp/nova-linux-source.tar.gz
+          tar -xzf /tmp/nova-linux-source.tar.gz
+          test -f nova-linux/scripts/build-iso.sh
+          test -f nova-linux/Cargo.toml
+
+      - name: Run Rust tests
+        working-directory: nova-linux
+        run: cargo test --workspace
+
+      - name: Build bootable Debian 13 ISO
+        run: |
+          cd nova-linux
+          sh scripts/build-iso.sh
+          sha256sum live-build/*.iso > live-build/SHA256SUMS
+
+      - name: Upload ISO and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-Linux-Lite-ISO
+          path: |
+            nova-linux/live-build/*.iso
+            nova-linux/live-build/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
