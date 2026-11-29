@@ -1,0 +1,10 @@
+[package]
+name = "nova-boost"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Lightweight hardware status utility for NOVA Linux"
+
+[[bin]]
+name = "nova-boost"
+path = "src/main.rs"
