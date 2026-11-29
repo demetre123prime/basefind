@@ -1,0 +1,33 @@
+name: Build NOVA Linux Lite ISO
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'nova-linux/**'
+      - '.github/workflows/nova-linux-iso.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates git live-build debootstrap squashfs-tools xorriso cargo rustc
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build ISO
+        working-directory: nova-linux
+        run: sh ./scripts/build-iso.sh
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-Linux-Lite-ISO
+          path: nova-linux/live-build/*.iso
+          if-no-files-found: error
+          retention-days: 14
