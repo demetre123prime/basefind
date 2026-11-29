@@ -52,8 +52,8 @@ jobs:
           s = s.replace(old, "")
           # Ubuntu's live-build 3.0 package rejects these options. Remove them
           # even when the shell script splits the command across multiple lines.
-          s = re.sub(r"\\s+--bootloaders\\s+grub-efi\\s+syslinux", "", s)
-          s = re.sub(r"\\s+--uefi-secure-boot\\s+auto", "", s)
+          s = re.sub(r"\s+--bootloaders\\s+grub-efi\\s+syslinux", "", s)
+          s = re.sub(r"\s+--uefi-secure-boot\\s+auto", "", s)
           if "--bootloaders" in s or "--uefi-secure-boot" in s:
               raise SystemExit("Unsupported live-build flags remain after CI adaptation.")
           p.write_text(s)
