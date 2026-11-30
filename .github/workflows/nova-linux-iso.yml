@@ -56,6 +56,17 @@ jobs:
           s = re.sub(r'(?m)^[ \t]*--uefi-secure-boot[ \t]+auto[ \t]*\\?\r?\n?', "", s)
           if re.search(r"--bootloaders|--uefi-secure-boot", s):
               raise SystemExit("Unsupported live-build flags remain after CI adaptation.")
+          mirror_needle = "  --binary-image iso-hybrid \\\n"
+          mirror_options = (
+              "  --mirror-bootstrap http://deb.debian.org/debian \\\n"
+              "  --mirror-chroot http://deb.debian.org/debian \\\n"
+              "  --mirror-chroot-security http://security.debian.org/debian-security \\\n"
+              "  --mirror-binary http://deb.debian.org/debian \\\n"
+              "  --mirror-binary-security http://security.debian.org/debian-security \\\n"
+          )
+          if mirror_needle not in s:
+              raise SystemExit("Could not find lb config insertion point for Debian mirrors.")
+          s = s.replace(mirror_needle, mirror_needle + mirror_options)
           p.write_text(s)
           PY
 
