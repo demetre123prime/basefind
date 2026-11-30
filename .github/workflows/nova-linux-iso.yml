@@ -28,6 +28,12 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ca-certificates curl git cpio debootstrap squashfs-tools xorriso
           curl --fail --location --retry 3 \
+            --output /tmp/debian-archive-keyring.deb \
+            https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
+          echo "9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac  /tmp/debian-archive-keyring.deb" | sha256sum --check -
+          sudo dpkg --install /tmp/debian-archive-keyring.deb
+          test -s /usr/share/keyrings/debian-archive-keyring.gpg
+          curl --fail --location --retry 3 \
             --output /tmp/live-build.deb \
             https://deb.debian.org/debian/pool/main/l/live-build/live-build_20250505+deb13u1_all.deb
           echo "58e09779881cbcc631c49ceb703413e0247a87db01823e597b2a1c40a2afd8f4  /tmp/live-build.deb" | sha256sum --check -
