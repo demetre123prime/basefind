@@ -67,6 +67,7 @@ jobs:
               "  --linux-packages linux-image \\\n"
               "  --linux-flavours amd64 \\\n"
               "  --initramfs live-boot \\\n"
+              "  --initsystem systemd \\\n"
           )
           if mirror_needle not in s:
               raise SystemExit("Could not find lb config insertion point for Debian mirrors.")
