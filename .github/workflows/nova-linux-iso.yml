@@ -50,10 +50,12 @@ jobs:
           if old not in s:
               raise SystemExit("Expected Debian-host guard was not found; refusing an unreviewed patch.")
           s = s.replace(old, "")
-          # Ubuntu's live-build 3.0 package rejects these options. Remove them
-          # even when the shell script splits the command across multiple lines.
-          s = re.sub(r"--bootloaders\s+grub-efi\s+syslinux", "", s)
-          s = re.sub(r"--uefi-secure-boot\s+auto", "", s)
+          # Ubuntu's live-build 3.0 package rejects these newer options.
+          # Remove the complete continued argument lines; the bootloader value is quoted.
+          s = re.sub(r'(?m)^[ \t]*--bootloaders[ \t]+"?grub-efi[ \t]+syslinux"?[ \t]*\\?\r?\n?', "", s)
+          s = re.sub(r'(?m)^[ \t]*--uefi-secure-boot[ \t]+auto[ \t]*\\?\r?\n?', "", s)
+          if re.search(r"--bootloaders|--uefi-secure-boot", s):
+              raise SystemExit("Unsupported live-build flags remain after CI adaptation.")
           p.write_text(s)
           PY
 
