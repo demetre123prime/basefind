@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-iso:
@@ -106,3 +106,65 @@ jobs:
             nova-linux/live-build/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+      - name: Prepare downloadable ISO parts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          iso="$(find nova-linux/live-build -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$iso"
+          test -s "$iso"
+          split --bytes=1700M --numeric-suffixes=0 --suffix-length=2 "$iso" release-assets/NOVA-Linux-Lite.iso.part-
+          sha256sum "$iso" | awk '{print $1 "  NOVA-Linux-Lite.iso"}' > release-assets/SHA256SUMS
+          sha256sum release-assets/NOVA-Linux-Lite.iso.part-* > release-assets/PARTS-SHA256SUMS
+          cat > release-assets/README.txt <<'EOF'
+          NOVA Linux Lite v0.1.0
+
+          The ISO is split into parts because GitHub Releases limits each individual asset to under 2 GiB.
+
+          Download every NOVA-Linux-Lite.iso.part-* file, Join-NOVA-ISO.ps1, and SHA256SUMS into the same folder.
+          In that folder, run:
+
+              powershell -ExecutionPolicy Bypass -File .\Join-NOVA-ISO.ps1
+
+          The script joins the parts into NOVA-Linux-Lite.iso and verifies its SHA-256 checksum.
+          EOF
+          cat > release-assets/Join-NOVA-ISO.ps1 <<'POWERSHELL'
+          $ErrorActionPreference = 'Stop'
+          $parts = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'NOVA-Linux-Lite.iso.part-*' | Sort-Object Name)
+          if ($parts.Count -lt 1) { throw 'No ISO parts found in this folder.' }
+          $outputPath = Join-Path $PSScriptRoot 'NOVA-Linux-Lite.iso'
+          $output = [System.IO.File]::Open($outputPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+          try {
+              foreach ($part in $parts) {
+                  $inputStream = [System.IO.File]::OpenRead($part.FullName)
+                  try { $inputStream.CopyTo($output) } finally { $inputStream.Dispose() }
+              }
+          } finally { $output.Dispose() }
+          $expectedLine = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'SHA256SUMS') | Select-Object -First 1
+          $expected = ($expectedLine -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'SHA-256 mismatch. Do not use this ISO.' }
+          Write-Host "Verified: $outputPath"
+          POWERSHELL
+
+      - name: Publish NOVA Linux Lite release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="nova-linux-lite-v0.1.0"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "NOVA Linux Lite v0.1.0" \
+            --notes-file release-assets/README.txt \
+            release-assets/NOVA-Linux-Lite.iso.part-* \
+            release-assets/SHA256SUMS \
+            release-assets/PARTS-SHA256SUMS \
+            release-assets/Join-NOVA-ISO.ps1
