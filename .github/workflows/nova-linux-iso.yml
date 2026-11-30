@@ -22,11 +22,18 @@ jobs:
       - name: Set up current stable Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install live-build tools
+      - name: Install Debian 13 live-build tools
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates git live-build debootstrap squashfs-tools xorriso
+            ca-certificates curl git cpio debootstrap squashfs-tools xorriso
+          curl --fail --location --retry 3 \
+            --output /tmp/live-build.deb \
+            https://deb.debian.org/debian/pool/main/l/live-build/live-build_20250505+deb13u1_all.deb
+          echo "58e09779881cbcc631c49ceb703413e0247a87db01823e597b2a1c40a2afd8f4  /tmp/live-build.deb" | sha256sum --check -
+          sudo dpkg --install /tmp/live-build.deb
+          test "$(dpkg-query -W -f='${Version}' live-build)" = "1:20250505+deb13u1"
+          lb config --help | grep -q -- '--bootloaders'
 
       - name: Extract NOVA Linux source
         run: |
@@ -39,7 +46,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("nova-linux/scripts/build-iso.sh")
           s = p.read_text()
           old = '''if ! grep -q 'VERSION_CODENAME=trixie' /etc/os-release; then
@@ -50,12 +56,11 @@ jobs:
           if old not in s:
               raise SystemExit("Expected Debian-host guard was not found; refusing an unreviewed patch.")
           s = s.replace(old, "")
-          # Ubuntu's live-build 3.0 package rejects these newer options.
-          # Remove the complete continued argument lines; the bootloader value is quoted.
-          s = re.sub(r'(?m)^[ \t]*--bootloaders[ \t]+"?grub-efi[ \t]+syslinux"?[ \t]*\\?\r?\n?', "", s)
-          s = re.sub(r'(?m)^[ \t]*--uefi-secure-boot[ \t]+auto[ \t]*\\?\r?\n?', "", s)
-          if re.search(r"--bootloaders|--uefi-secure-boot", s):
-              raise SystemExit("Unsupported live-build flags remain after CI adaptation.")
+          # Keep the source project's explicit UEFI + BIOS bootloader configuration.
+          if '--bootloaders "grub-efi syslinux"' not in s:
+              raise SystemExit("Expected GRUB EFI and Syslinux configuration was not found.")
+          if "--uefi-secure-boot auto" not in s:
+              raise SystemExit("Expected UEFI Secure Boot configuration was not found.")
           mirror_needle = "  --binary-image iso-hybrid \\\n"
           mirror_options = (
               "  --mirror-bootstrap http://deb.debian.org/debian \\\n"
