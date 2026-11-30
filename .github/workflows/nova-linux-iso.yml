@@ -63,6 +63,10 @@ jobs:
               "  --mirror-chroot-security http://security.debian.org/debian-security \\\n"
               "  --mirror-binary http://deb.debian.org/debian \\\n"
               "  --mirror-binary-security http://security.debian.org/debian-security \\\n"
+              "  --ignore-system-defaults \\\n"
+              "  --linux-packages linux-image \\\n"
+              "  --linux-flavours amd64 \\\n"
+              "  --initramfs live-boot \\\n"
           )
           if mirror_needle not in s:
               raise SystemExit("Could not find lb config insertion point for Debian mirrors.")
